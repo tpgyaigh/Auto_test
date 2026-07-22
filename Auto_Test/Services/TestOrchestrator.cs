@@ -3,7 +3,6 @@ using Auto_Test.Notifications.UI;
 using Auto_Test.Services.StepHandlers;
 using Auto_Test.Services.TestModes;
 using Auto_Test.基礎設施;
-using Auto_Test.窗口類;
 using MediatR;
 using System;
 using System.Collections.Generic;
@@ -151,7 +150,12 @@ namespace Auto_Test.Services
                 if (step.bz步驟信息.fw復位標識)
                 {
                     _logger.Info($"[STEP {stepIndex:000}] 跳過復位步驟: {step.bt標題}");
-                    UpdateDataGridViewSelectionDirect(stepIndex, step.bt標題);
+                    _mediator?.Publish(new UpdateDataGridViewSelectionNotification
+                    {
+                        StepIndex = stepIndex,
+                        StepName = step.bt標題,
+                        Source = "RESET"
+                    });
                     continue;
                 }
                 _logger.Info($"[STEP {stepIndex:000}] 開始: {step.bt標題}");
@@ -163,7 +167,12 @@ namespace Auto_Test.Services
                     Status = StepStatus.Starting,
                     Timestamp = DateTime.Now
                 });
-                UpdateDataGridViewSelectionDirect(stepIndex, step.bt標題);
+                _mediator?.Publish(new UpdateDataGridViewSelectionNotification
+                {
+                    StepIndex = stepIndex,
+                    StepName = step.bt標題,
+                    Source = "TO"
+                });
                 TestStepResult result;
                 bool isStepOver = false;
                 int? newStepIndex = null;
@@ -214,7 +223,12 @@ namespace Auto_Test.Services
                 if (newStepIndex.HasValue)
                 {
                     stepIndex = newStepIndex.Value;
-                    UpdateDataGridViewSelectionDirect(stepIndex, testSteps[stepIndex].bt標題);
+                    _mediator?.Publish(new UpdateDataGridViewSelectionNotification
+                    {
+                        StepIndex = stepIndex,
+                        StepName = testSteps[stepIndex].bt標題,
+                        Source = "JUMP"
+                    });
                 }
                 _mediator?.Publish(new TestStepProgressNotification
                 {
@@ -398,7 +412,12 @@ namespace Auto_Test.Services
                     Status = StepStatus.Starting,
                     Timestamp = DateTime.Now
                 });
-                UpdateDataGridViewSelectionDirect(stepIndex, step.bt標題);
+                _mediator?.Publish(new UpdateDataGridViewSelectionNotification
+                {
+                    StepIndex = stepIndex,
+                    StepName = step.bt標題,
+                    Source = "RESET"
+                });
                 TestStepResult result = await _testExecutor.ExecuteStepAsync(step, cancellationToken);
                 _mediator?.Publish(new UpdateResultLabelNotification
                 {
@@ -440,48 +459,6 @@ namespace Auto_Test.Services
         private string GetDefaultStationName()
         {
             return Environment.MachineName;
-        }
-        private void UpdateDataGridViewSelectionDirect(int stepIndex, string stepName)
-        {
-            try
-            {
-                object formObj = ServiceFactory.GetForm();
-              
-                if (formObj is Form1 form && form.IsHandleCreated)
-                {
-                     
-                    form.BeginInvoke(new Action(() =>
-                    {
-                        try
-                        {
-                            if (stepIndex >= 0 && stepIndex < form.DataGridView1?.Rows.Count)
-                            {
-                                form.DataGridView1.Rows[stepIndex].Selected = true;
-                                form.DataGridView1.CurrentCell = form.DataGridView1.Rows[stepIndex].Cells[1];
-                                form.EnsureRowVisible(form.DataGridView1, stepIndex);
-                                form.ResultLabel.Text = $"TO:{stepIndex}:{stepName}";
-                                _logger.Info($"[UI-Direct] DataGridView selected row: {stepIndex}, StepName: {stepName}");
-                            }
-                            else
-                            {
-                                _logger.Warning($"[UI-Direct] StepIndex {stepIndex} out of range, DataGridView rows: {form.DataGridView1?.Rows.Count}");
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.Error($"[UI-Direct] Error: {ex.Message}");
-                        }
-                    }));
-                }
-                else
-                {
-                    _logger.Warning($"[UI-Direct] Form is null or handle not created");
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"[UI-Direct] GetForm error: {ex.Message}");
-            }
         }
     }
 }

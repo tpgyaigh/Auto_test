@@ -1,0 +1,16 @@
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.dll
+*.exe
+*.pdb
+*.log
+.vs/
+.vs/beautiful/
+packages/
+*.nupkg
+*.snupkg
+.idea/
+*.DotSettings

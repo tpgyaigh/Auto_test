@@ -49,11 +49,13 @@ namespace Auto_Test.Services
                 return "無效步驟Failed";
             IntPtr tarhw = IntPtr.Zero;
             int ctimes = 0;
-            while (tarhw == IntPtr.Zero && ctimes++<5 )
+            while (tarhw == IntPtr.Zero && ctimes++ < 5 && !cts.IsCancellationRequested)
             {               
                 tarhw = winapi.FindWindow(fl.kj控件信息字典["ok"].LM類名, fl.kj控件信息字典["ok"].MC名稱);
-                await Task.Delay(100);
+                await Task.Delay(100, cts.Token);
             }
+            if (cts.IsCancellationRequested)
+                return "取消查找窗口,Break;";
             if (tarhw == IntPtr.Zero)
                 return "未找到窗口,Failed";
             winapi.SendMessage(tarhw, winapi.WM_CLOSE, 0, 0);

@@ -16,5 +16,8 @@ namespace Auto_Test.Services
 
         /// <summary>測試取消</summary>
         public const string Cancel = "Cancel";
+
+        /// <summary>測試取消（全稱）</summary>
+        public const string Cancelled = "Cancelled";
     }
 }

@@ -202,28 +202,48 @@ Auto_Test/
 │   ├── App.config                      # 应用配置
 │   ├── Auto_Test.csproj                # 项目文件
 │   ├── Program.cs                      # 程序入口
-│   ├── DeviceManager.cs                # 设备管理
-│   ├── DynamicFunctionInvoker.cs       # 动态函数调用
 │   ├── FodyWeavers.xml                 # Fody配置
-│   ├── JobHandlerAttribute.cs          # 任务处理特性
-│   ├── ListBox排序.cs
-│   ├── TCP服務器.cs
-│   ├── TCP類.cs
-│   ├── UIZD自動化.cs
-│   ├── Winapi.cs                       # Windows API封装
-│   ├── ffl方法類.cs                    # 通用方法类
-│   ├── key_value文件讀取.cs
-│   ├── 不依賴mat匹配.cs
-│   ├── 序列化.cs
-│   ├── 擴展類.cs
-│   ├── 放大鏡.cs
-│   ├── 日誌類.cs
-│   ├── 監控文件夾文件.cs
-│   ├── 菜單類.cs
-│   ├── 語言模塊.cs
-│   ├── 路徑類.cs
-│   ├── 配置類.cs
-│   └── 錄製鼠標鍵盤.cs
+│   ├── Configuration/                  # 配置管理
+│   │   ├── ApplicationSettings.cs
+│   │   ├── ConfigurationManager.cs
+│   │   └── 配置類.cs
+│   ├── Exceptions/                     # 自定义异常
+│   │   └── TestExceptions.cs
+│   ├── 基礎設施/                       # 基础设施
+│   │   ├── DeviceManager.cs
+│   │   ├── Winapi.cs
+│   │   ├── 日誌類.cs
+│   │   ├── 監控文件夾文件.cs
+│   │   └── 語言模塊.cs
+│   ├── 輔助工具/                       # 辅助工具
+│   │   ├── CommunicationHelper.cs
+│   │   ├── WindowHelper.cs
+│   │   ├── key_value文件讀取.cs
+│   │   ├── ListBox排序.cs
+│   │   ├── 擴展類.cs
+│   │   ├── 放大鏡.cs
+│   │   ├── 菜單類.cs
+│   │   ├── 路徑類.cs
+│   │   └── 錄製鼠標鍵盤.cs
+│   ├── 輔助類/                         # 辅助类
+│   │   ├── AudioDevice.cs
+│   │   └── 節點保存類.cs
+│   ├── 通訊/                           # 通讯
+│   │   ├── ICommunicationService.cs
+│   │   ├── SerialPortCommunicationService.cs
+│   │   ├── TcpCommunicationService.cs
+│   │   ├── 溝通協議.cs
+│   │   └── 光箱協議.cs
+│   ├── 自動化/                         # 自动化
+│   │   ├── IAutomationService.cs
+│   │   ├── AutomationService.cs
+│   │   ├── UIZD自動化.cs
+│   │   └── 錄製鼠標鍵盤.cs
+│   ├── 視覺/                           # 视觉
+│   │   └── 不依賴mat匹配.cs
+│   ├── Theme/                          # 主题
+│   │   ├── ThemeConfig.cs
+│   │   └── ControlExtensions.cs
 ├── ReadJason/                          # JSON读取工具项目
 ├── TestAllServer/                      # 测试服务器项目
 ├── winformedge/                        # Edge浏览器集成项目

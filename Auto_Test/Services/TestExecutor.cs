@@ -62,13 +62,57 @@ namespace Auto_Test.Services
         {
             if (string.IsNullOrEmpty(resultStr))
                 return TestResultStatus.Failed;
-            if (resultStr.Contains(TestResultStrings.Pass))
+
+            // 從字串尾部解析狀態：取最後一個非空片段（以逗號/分號分隔）
+            // ffl 方法類慣例返回 "... ,Pass", "... ,Failed", "... ,Break;", "... ,Cancel"
+            string suffix = GetLastToken(resultStr);
+            if (string.IsNullOrEmpty(suffix))
+                return TestResultStatus.Failed;
+
+            if (string.Equals(suffix, TestResultStrings.Pass, StringComparison.OrdinalIgnoreCase))
                 return TestResultStatus.Pass;
-            if (resultStr.Contains(TestResultStrings.Break))
+            if (string.Equals(suffix, TestResultStrings.Break, StringComparison.OrdinalIgnoreCase))
                 return TestResultStatus.Break;
-            if (resultStr.Contains(TestResultStrings.Cancel))
+            if (string.Equals(suffix, TestResultStrings.Cancel, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(suffix, TestResultStrings.Cancelled, StringComparison.OrdinalIgnoreCase))
                 return TestResultStatus.Cancelled;
+
             return TestResultStatus.Failed;
+        }
+
+        /// <summary>
+        /// 從原始結果字串中提取狀態關鍵字（最後一個非空片段）
+        /// </summary>
+        internal static string GetLastToken(string resultStr)
+        {
+            if (string.IsNullOrEmpty(resultStr))
+                return string.Empty;
+
+            // 移除尾部空白、分號
+            string trimmed = resultStr.TrimEnd().TrimEnd(';', '，', ',').TrimEnd();
+            int lastComma = trimmed.LastIndexOfAny(new[] { ',', '，' });
+            if (lastComma >= 0 && lastComma < trimmed.Length - 1)
+            {
+                return trimmed.Substring(lastComma + 1).Trim();
+            }
+            return trimmed; // 無分隔符時整串視為狀態
+        }
+
+        /// <summary>
+        /// 從原始結果字串中提取純訊息（去掉尾部狀態片段）
+        /// </summary>
+        internal static string StripStatusSuffix(string resultStr)
+        {
+            if (string.IsNullOrEmpty(resultStr))
+                return resultStr;
+
+            string trimmed = resultStr.TrimEnd().TrimEnd(';', '，', ',').TrimEnd();
+            int lastComma = trimmed.LastIndexOfAny(new[] { ',', '，' });
+            if (lastComma >= 0)
+            {
+                return trimmed.Substring(0, lastComma).Trim();
+            }
+            return trimmed;
         }
     }
 }

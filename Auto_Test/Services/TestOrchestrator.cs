@@ -225,78 +225,19 @@ namespace Auto_Test.Services
                     Result = result,
                     Timestamp = DateTime.Now
                 });
-                //手動模式
-                if (options.IsManualMode)
+                // 統一步驟失敗/中斷處理（手動/自動模式）
+                if (result.Status.IsFailedStatus())
                 {
-                    if (result.Status.IsFailedStatus() || result.Message.Contains("NG"))
+                    if (HandleStepFailure(result, step, stepIndex, ref serialNumber, options))
                     {
-                         _logger.Error($"[TEST] 測試失敗於步驟 {stepIndex}");
-                        _mediator?.Publish(new UpdateResultLabelNotification
-                        {
-                            Message = $"{stepIndex}:{result.Message}",
-                            LabelType = ResultLabelType.Fail
-                        });
-                        _logger.Error($"[STEP {stepIndex:000}] 失敗: {step.bt標題} - {result.Message}");
-                        _recordManager.RecordStepFailure(stepIndex, step, result.Message);
-                        if (step.bz步驟信息.ngNG后下一步 != 999)
-                        {
-
-                            stepIndex = step.bz步驟信息.ngNG后下一步-1;
-                             _logger.Warning($"[STEP {stepIndex:000}] 跳轉到第 {stepIndex+1} 步");
-                           
-                            continue;
-                        }
-                       
-                        break;
+                        continue;
                     }
-                    else if (result.Status.IsBreakStatus())
-                    {
-                        _logger.Info($"[STEP {stepIndex:000}] 中斷: {result.Message}");
-                        _mediator?.Publish(new UpdateResultLabelNotification
-                        {
-                            Message = $"{stepIndex}:{result.Message}",
-                            LabelType = ResultLabelType.Warning
-                        });
-                        break;
-                    }
+                    break;
                 }
-                //自動模式
-                else
+                else if (result.Status.IsBreakStatus())
                 {
-                    if (!string.IsNullOrEmpty(options.SerialNumber))
-                        serialNumber = options.SerialNumber;
-                    if (result.Status.IsFailedStatus() || result.Message.Contains("NG"))
-                    {
-                         _logger.Error($"[TEST] 測試失敗於步驟 {stepIndex}");
-                        _mediator?.Publish(new UpdateResultLabelNotification
-                        {
-                            Message = $"{stepIndex}:{result.Message}",
-                            LabelType = ResultLabelType.Fail
-                        });
-                        _logger.Info($"[STEP {stepIndex:000}] FAILED: {result.Message}");
-                        _recordManager.RecordStepFailure(stepIndex, step, result.Message);
-                        if (step.bz步驟信息.ngNG后下一步 != 999)
-                        {
-                             stepIndex = step.bz步驟信息.ngNG后下一步-1;
-                            _logger.Warning($"[STEP {stepIndex:000}] 跳轉到第 {stepIndex+1} 步");
- 
-                            continue;
-                        }
-                        if (string.IsNullOrEmpty(serialNumber))
-                            serialNumber = "無條碼";
-                    
-                        break;
-                    }
-                    else if (result.Status.IsBreakStatus())
-                    {
-                        _logger.Info($"[STEP {stepIndex:000}] 中斷: {result.Message}");
-                        _mediator?.Publish(new UpdateResultLabelNotification
-                        {
-                            Message = $"{stepIndex}:{result.Message}",
-                            LabelType = ResultLabelType.Warning
-                        });
-                        break;
-                    }
+                    HandleStepBreak(result, stepIndex);
+                    break;
                 }
 
                 await Task.Delay(options.IsManualMode ? 1 : 0, cancellationToken);
@@ -377,6 +318,59 @@ namespace Auto_Test.Services
                 });
             }
         }
+        /// <summary>
+        /// 統一步驟失敗處理（手動模式用中文日誌，自動模式用英文日誌）
+        /// </summary>
+        /// <returns>true = 跳轉到指定步驟（continue），false = 中斷測試（break）</returns>
+        private bool HandleStepFailure(TestStepResult result, SaveFile step, int stepIndex, ref string serialNumber, TestOrchestrationOptions options)
+        {
+            _logger.Error($"[TEST] 測試失敗於步驟 {stepIndex}");
+            _mediator?.Publish(new UpdateResultLabelNotification
+            {
+                Message = $"{stepIndex}:{result.Message}",
+                LabelType = ResultLabelType.Fail
+            });
+
+            if (options.IsManualMode)
+            {
+                _logger.Error($"[STEP {stepIndex:000}] 失敗: {step.bt標題} - {result.Message}");
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(options.SerialNumber))
+                    serialNumber = options.SerialNumber;
+                _logger.Info($"[STEP {stepIndex:000}] FAILED: {result.Message}");
+            }
+
+            _recordManager.RecordStepFailure(stepIndex, step, result.Message);
+
+            if (step.bz步驟信息.ngNG后下一步 != 999)
+            {
+                int jumpIndex = step.bz步驟信息.ngNG后下一步 - 1;
+                stepIndex = jumpIndex; // 僅用於日誌
+                _logger.Warning($"[STEP {stepIndex:000}] 跳轉到第 {stepIndex + 1} 步");
+                return true; // 外層 continue
+            }
+
+            if (!options.IsManualMode && string.IsNullOrEmpty(serialNumber))
+                serialNumber = "無條碼";
+
+            return false; // 外層 break
+        }
+
+        /// <summary>
+        /// 統一步驟中斷處理
+        /// </summary>
+        private void HandleStepBreak(TestStepResult result, int stepIndex)
+        {
+            _logger.Info($"[STEP {stepIndex:000}] 中斷: {result.Message}");
+            _mediator?.Publish(new UpdateResultLabelNotification
+            {
+                Message = $"{stepIndex}:{result.Message}",
+                LabelType = ResultLabelType.Warning
+            });
+        }
+
         public async Task<string> RunResetLoopAsync(
             ImmutableList<SaveFile> testSteps,
             TestOrchestrationOptions options,
@@ -443,45 +437,13 @@ namespace Auto_Test.Services
         }
         private void UpdateDataGridViewSelectionDirect(int stepIndex, string stepName)
         {
-            try
+            // 改為透過 MediatR 發布通知，由 UI Handler 處理，移除對 ServiceFactory.GetForm() 的耦合
+            _mediator?.Publish(new UpdateDataGridViewSelectionNotification
             {
-                object formObj = ServiceFactory.GetForm();
-              
-                if (formObj is Form1 form && form.IsHandleCreated)
-                {
-                     
-                    form.BeginInvoke(new Action(() =>
-                    {
-                        try
-                        {
-                            if (stepIndex >= 0 && stepIndex < form.DataGridView1?.Rows.Count)
-                            {
-                                form.DataGridView1.Rows[stepIndex].Selected = true;
-                                form.DataGridView1.CurrentCell = form.DataGridView1.Rows[stepIndex].Cells[1];
-                                form.EnsureRowVisible(form.DataGridView1, stepIndex);
-                                form.ResultLabel.Text = $"TO:{stepIndex}:{stepName}";
-                                _logger.Info($"[UI-Direct] DataGridView selected row: {stepIndex}, StepName: {stepName}");
-                            }
-                            else
-                            {
-                                _logger.Warning($"[UI-Direct] StepIndex {stepIndex} out of range, DataGridView rows: {form.DataGridView1?.Rows.Count}");
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.Error($"[UI-Direct] Error: {ex.Message}");
-                        }
-                    }));
-                }
-                else
-                {
-                    _logger.Warning($"[UI-Direct] Form is null or handle not created");
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"[UI-Direct] GetForm error: {ex.Message}");
-            }
+                StepIndex = stepIndex,
+                StepName = stepName,
+                Source = "Orchestrator"
+            });
         }
     }
 }

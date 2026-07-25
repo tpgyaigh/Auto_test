@@ -1,9 +1,9 @@
+using Auto_Test.Services;
 using System;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Auto_Test.Services;
 namespace Auto_Test.通訊
 {
     public class TcpCommunicationService : ICommunicationService
@@ -143,14 +143,14 @@ namespace Auto_Test.通訊
             await _sendLock.WaitAsync();
             try
             {
-                if(!data.Equals(光箱協議.心跳))
+                if (!data.Equals(光箱協議.心跳))
                 {
-                
-                byte[] bytes = Encoding.UTF8.GetBytes(data);
-                var timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
-               
-                await _stream.WriteAsync(bytes, 0, bytes.Length);
-                _logger.Info($"[發送成功] TCP數據已發送, 長度: {bytes.Length} 字節");
+
+                    byte[] bytes = Encoding.UTF8.GetBytes(data);
+                    var timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
+
+                    await _stream.WriteAsync(bytes, 0, bytes.Length);
+                    _logger.Info($"[發送成功] TCP數據已發送, 長度: {bytes.Length} 字節,內容:{data}");
                 }
             }
             catch (Exception ex)
@@ -176,9 +176,9 @@ namespace Auto_Test.通訊
             {
                 byte[] bytes = Encoding.UTF8.GetBytes(data);
                 var timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
-                if(data != 光箱協議.心跳)
-                {                                
-                    
+                if (data != 光箱協議.心跳)
+                {
+
                     await _stream.WriteAsync(bytes, 0, bytes.Length, cancellationToken);
                     _logger.Info($"[發送成功] TCP數據已發送, 長度: {bytes.Length} 字節");
                 }
@@ -227,9 +227,11 @@ namespace Auto_Test.通訊
                         break;
                     }
                     string message = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                    _logger.Info($"[接收][{timestamp}] TCP消息已接收, 長度: {bytesRead} 字節, 內容: {message}");
+                    if (!message.Equals(光箱協議.心跳))
+
+                        _logger.Info($"[接收][{timestamp}] TCP消息已接收, 長度: {bytesRead} 字節, 內容: {message}");
                     MessageReceived?.Invoke(this, message);
-                    
+
                 }
             }
             catch (OperationCanceledException)
@@ -247,7 +249,7 @@ namespace Auto_Test.通訊
                 _logger.Debug("TCP消息接收循環已結束");
             }
         }
-public void Dispose()
+        public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;

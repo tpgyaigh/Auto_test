@@ -37,7 +37,11 @@ namespace Auto_Test.基礎設施
                .CreateLogger();
             _backgroundTask = Task.Run(() => ProcessLogQueueAsync(_cts.Token));
         }
-        public static void ClearCurrentLog()
+        /// <summary>
+        /// 清空所有日誌檔案並選擇性重建 Logger
+        /// </summary>
+        /// <param name="recreate">是否在清空後重建 Logger（UI 清空時傳 false，避免立刻寫入新檔案）</param>
+        public static void ClearCurrentLog(bool recreate = true)
         {
             // 1. 停止背景序列處理
             _cts.Cancel();
@@ -56,12 +60,12 @@ namespace Auto_Test.基礎設施
             // 4. 關閉 Serilog（強制 flush 並釋放檔案）
             (_instance as IDisposable)?.Dispose();
 
-            // 5. 刪除所有 app 相關日誌檔（app.log + app滾動日期.log），再建立新空檔案
+            // 5. 刪除當天所有日誌檔（*.log），確保 Serilog 日期滾動檔案也被清空
             try
             {
                 if (Directory.Exists(LogDirectory))
                 {
-                    foreach (string f in Directory.GetFiles(LogDirectory, "app*.log"))
+                    foreach (string f in Directory.GetFiles(LogDirectory, "*.log"))
                     {
                         try { File.Delete(f); } catch { }
                     }
@@ -70,9 +74,12 @@ namespace Auto_Test.基礎設施
             }
             catch { }
 
-            // 6. 重新建立 Logger 和背景任務
-            _cts = new CancellationTokenSource();
-            InitializeLogger();
+            // 6. 選擇性重建 Logger（UI 清空時不重建，避免立即寫入新檔案）
+            if (recreate)
+            {
+                _cts = new CancellationTokenSource();
+                InitializeLogger();
+            }
         }
         private static Task ProcessLogQueueAsync(CancellationToken cancellationToken)
         {

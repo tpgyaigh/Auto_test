@@ -7,6 +7,7 @@ using Auto_Test.通訊;
 using Auto_Test.窗口類;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -15,66 +16,6 @@ namespace Auto_Test.窗口類
 {
     public partial class Form1 : Form
     {
-        private async void 初始化串口(string comport)
-        {
-            try
-            {
-                if (!string.IsNullOrEmpty(comport))
-                {
-                    WriteStartupLog($"初始化串口: {comport}");
-                    if (await _serialPortService.ConnectSerialAsync(comport, 115200))
-                    {
-                        WriteStartupLog($"串口服務連接成功: {comport}");
-                        WriteStartupLog("串口初始化完成");
-                    }
-                    else
-                    {
-                        WriteStartupLog($"串口服務連接失敗: {comport}");
-                        ResultLabel.Text = $"串口連接失敗: {comport}".Gettext();
-                    }
-                }
-                else
-                {
-                    WriteStartupLog("串口名稱為空，跳過初始化");
-                }
-            }
-            catch (Exception sd)
-            {
-                WriteStartupLog($"初始化串口發生異常: {sd.GetType().Name} - {sd.Message}");
-                ResultLabel.Text = sd.Message;
-                MessageBox.Show("連接串口失敗:".Gettext() + comport);
-            }
-        }
-        private async void 初始化串口2(string comport)
-        {
-            try
-            {
-                if (!string.IsNullOrEmpty(comport))
-                {
-                    WriteStartupLog($"初始化串口2: {comport}");
-                    if (await _serialPortService2.ConnectSerialAsync(comport, 9600))
-                    {
-                        WriteStartupLog($"串口服務2連接成功: {comport}");
-                        WriteStartupLog("串口2初始化完成");
-                    }
-                    else
-                    {
-                        WriteStartupLog($"串口服務2連接失敗: {comport}");
-                        ResultLabel.Text = $"串口2連接失敗: {comport}".Gettext();
-                    }
-                }
-                else
-                {
-                    WriteStartupLog("串口2名稱為空，跳過初始化");
-                }
-            }
-            catch (Exception sd)
-            {
-                WriteStartupLog($"初始化串口2發生異常: {sd.GetType().Name} - {sd.Message}");
-                ResultLabel.Text = sd.Message;
-                MessageBox.Show("連接串口2失敗:".Gettext() + comport);
-            }
-        }
         /// <summary>
         /// 切換串口 - 創建全新實例後重連，避免舊實例狀態殘留
         /// </summary>
@@ -277,7 +218,7 @@ namespace Auto_Test.窗口類
                         };
                         var result = await _mediator.Send(newRequest, cts.Token);
                         string strresult = result.IsSuccess ? "OK" : "NG";
-                        if (!result.IsSuccess && result.Message.Contains(TestResultStrings.Break))
+                        if (!result.IsSuccess && result.StepResults?.Any(s => s.Status == TestResultStatus.Break) == true)
                         {
                             strresult = "NG";
                         }

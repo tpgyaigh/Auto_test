@@ -9,87 +9,127 @@ namespace Auto_Test.Services
 {
     public static class ServiceFactory
     {
-        private static ILogger _logger;
-        private static ICommunicationService _serialPortService;
-        private static ICommunicationService _serialPortService2;
-        private static ICommunicationService _tcpService;
-        private static ITestExecutor _testExecutor;
-        private static ITestOrchestrator _testOrchestrator;
-        private static IAutomationService _automationService;
-        private static IConfigurationManager _configurationManager;
-        private static IMediator _mediator;
         private static IServiceProvider _serviceProvider;
         private static object _mainForm;
         private static bool _isDisposed;
+
+        // 通訊服務保留獨立引用以支援 Replace/Recreate 熱切換
+        private static ICommunicationService _serialPortService;
+        private static ICommunicationService _serialPortService2;
+        private static ICommunicationService _tcpService;
+
         public static void Initialize()
         {
-            _logger = new LoggerWrapper();
-            _configurationManager = new ConfigurationManager(_logger);
-            _serialPortService = new SerialPortCommunicationService(_logger);
-            _serialPortService2 = new SerialPortCommunicationService(_logger);
-            _tcpService = new TcpCommunicationService(_logger);
-            _automationService = new AutomationService();
-            // 初始化 MediatR
             var services = new ServiceCollection();
+
+            // 基礎服務（單例）— 共用同一個 Logger 實例，避免兩個 Serilog 寫入同一檔案互相覆蓋
+            var logger = new LoggerWrapper();
+            services.AddSingleton<ILogger>(logger);
+            services.AddSingleton<IConfigurationManager>(new ConfigurationManager(logger));
+            services.AddSingleton<IAutomationService>(new AutomationService());
+
+            // 通訊服務（獨立管理以支援熱切換）
+            _serialPortService = new SerialPortCommunicationService(logger);
+            _serialPortService2 = new SerialPortCommunicationService(logger);
+            _tcpService = new TcpCommunicationService(logger);
+            services.AddSingleton<ICommunicationService>(sp => _serialPortService);
+
+            // MediatR（自動掃描 Handler）
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
+
             _serviceProvider = services.BuildServiceProvider();
-            _mediator = _serviceProvider.GetRequiredService<IMediator>();
             _isDisposed = false;
         }
+
         public static void InitializeTestServices(DynamicFunctionInvoker functionInvoker)
         {
             if (functionInvoker == null)
                 throw new ArgumentNullException(nameof(functionInvoker));
-            _testExecutor = new TestExecutor(functionInvoker, _logger);
-            var testRecordManager = new TestRecordManager();
-            _testOrchestrator = new TestOrchestrator(_testExecutor, _logger, testRecordManager, _mediator);
+
+            var logger = GetLogger();
+            var testExecutor = new TestExecutor(functionInvoker, logger);
+            var recordManager = new TestRecordManager();
+
+            // 使用建構子注入註冊 TestOrchestrator（使用向後相容的建構子）
+            // 手動註冊為新的 ServiceCollection 並重建 provider
+            var services = new ServiceCollection();
+            services.AddSingleton<ILogger>(logger);
+            services.AddSingleton<IConfigurationManager>(GetConfigurationManager());
+            services.AddSingleton<IAutomationService>(GetAutomationService());
+            services.AddSingleton<ICommunicationService>(_serialPortService);
+            services.AddSingleton<ITestExecutor>(testExecutor);
+            services.AddSingleton<TestRecordManager>(recordManager);
+            services.AddSingleton<ITestOrchestrator>(sp =>
+                new TestOrchestrator(testExecutor, logger, recordManager, GetMediator()));
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
+
+            _serviceProvider = services.BuildServiceProvider();
+            _isDisposed = false;
         }
+
         #region Getters
+        public static T GetRequiredService<T>() where T : class
+        {
+            return _serviceProvider?.GetRequiredService<T>()
+                ?? throw new InvalidOperationException($"服務 {typeof(T).Name} 未註冊，服務工廠可能未初始化");
+        }
+
         public static ILogger GetLogger()
         {
-            return _logger ?? throw new InvalidOperationException("服務工廠未初始化");
+            return GetRequiredService<ILogger>();
         }
+
         public static IConfigurationManager GetConfigurationManager()
         {
-            return _configurationManager ?? throw new InvalidOperationException("服務工廠未初始化");
+            return GetRequiredService<IConfigurationManager>();
         }
+
         public static ICommunicationService GetSerialPortService()
         {
             return _serialPortService ?? throw new InvalidOperationException("串口服務未初始化");
         }
+
         public static ICommunicationService GetSerialPortService2()
         {
             return _serialPortService2 ?? throw new InvalidOperationException("串口2服務未初始化");
         }
+
         public static ICommunicationService GetTcpService()
         {
             return _tcpService ?? throw new InvalidOperationException("TCP服務未初始化");
         }
+
         public static ITestExecutor GetTestExecutor()
         {
-            return _testExecutor ?? throw new InvalidOperationException("測試服務未初始化");
+            return GetRequiredService<ITestExecutor>();
         }
+
         public static ITestOrchestrator GetTestOrchestrator()
         {
-            return _testOrchestrator ?? throw new InvalidOperationException("測試服務未初始化");
+            return GetRequiredService<ITestOrchestrator>();
         }
+
         public static IAutomationService GetAutomationService()
         {
-            return _automationService ?? throw new InvalidOperationException("服務工廠未初始化");
+            return GetRequiredService<IAutomationService>();
         }
+
         public static IMediator GetMediator()
         {
-            return _mediator ?? throw new InvalidOperationException("服務工廠未初始化");
+            return GetRequiredService<IMediator>();
         }
+
         public static void SetForm(object form)
         {
             _mainForm = form;
         }
+
         public static object GetForm()
         {
             return _mainForm;
         }
         #endregion
+
         #region Replace / Recreate - 支持断开重连
         /// <summary>
         /// 替換串口服務（會 Dispose 舊實例）
@@ -100,6 +140,7 @@ namespace Auto_Test.Services
             _serialPortService?.Dispose();
             _serialPortService = service;
         }
+
         /// <summary>
         /// 替換串口2服務（會 Dispose 舊實例）
         /// </summary>
@@ -109,6 +150,7 @@ namespace Auto_Test.Services
             _serialPortService2?.Dispose();
             _serialPortService2 = service;
         }
+
         /// <summary>
         /// 替換TCP服務（會 Dispose 舊實例）
         /// </summary>
@@ -118,33 +160,37 @@ namespace Auto_Test.Services
             _tcpService?.Dispose();
             _tcpService = service;
         }
+
         /// <summary>
         /// 創建新的串口服務實例並替換（適用於切換串口/重連場景）
         /// </summary>
         public static ICommunicationService RecreateSerialPortService()
         {
-            var service = new SerialPortCommunicationService(_logger);
+            var service = new SerialPortCommunicationService(GetLogger());
             ReplaceSerialPortService(service);
             return service;
         }
+
         /// <summary>
         /// 創建新的串口2服務實例並替換
         /// </summary>
         public static ICommunicationService RecreateSerialPortService2()
         {
-            var service = new SerialPortCommunicationService(_logger);
+            var service = new SerialPortCommunicationService(GetLogger());
             ReplaceSerialPortService2(service);
             return service;
         }
+
         /// <summary>
         /// 創建新的TCP服務實例並替換（適用於切換服務器/重連場景）
         /// </summary>
         public static ICommunicationService RecreateTcpService()
         {
-            var service = new TcpCommunicationService(_logger);
+            var service = new TcpCommunicationService(GetLogger());
             ReplaceTcpService(service);
             return service;
         }
+
         /// <summary>
         /// 重置所有通訊服務（創建全新實例）
         /// </summary>
@@ -155,6 +201,7 @@ namespace Auto_Test.Services
             RecreateTcpService();
         }
         #endregion
+
         #region Dispose
         public static void Dispose()
         {

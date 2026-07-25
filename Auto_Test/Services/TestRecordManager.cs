@@ -106,8 +106,9 @@ namespace Auto_Test.Services
             {
                 _currentRecord.FinalResult = ResultPass;
             }
-            else if (!string.IsNullOrEmpty(suiteResult.Message) && 
-                     (suiteResult.Message.Contains(BreakKeyword) || suiteResult.Message.Contains(CancelKeyword)))
+            else if (suiteResult.StepResults?.Any(s =>
+                s.Status == TestResultStatus.Break ||
+                s.Status == TestResultStatus.Cancelled) == true)
             {
                 _currentRecord.FinalResult = ResultBreak;
             }
@@ -118,50 +119,47 @@ namespace Auto_Test.Services
             await SaveToDatabaseAsync(_currentRecord);
             _recordSaved = true;
         }
-        private Task SaveToDatabaseAsync(TestRecord record)
+        private async Task SaveToDatabaseAsync(TestRecord record)
         {
-            return Task.Run(() =>
+            try
             {
-                try
+                using (var connection = new SQLiteConnection(_connectionString))
                 {
-                    using (var connection = new SQLiteConnection(_connectionString))
+                    await connection.OpenAsync();
+                    string insertSql = @"
+                        INSERT INTO TestRecords (
+                            RecordId, FinalResult, StartTime, EndTime, TotalDuration,
+                            TotalSteps, FailedStepNumber, FailedStepName, SN, Operator,
+                            Station, TestMode, ErrorMessage
+                        ) VALUES (
+                            @RecordId, @FinalResult, @StartTime, @EndTime, @TotalDuration,
+                            @TotalSteps, @FailedStepNumber, @FailedStepName, @SN, @Operator,
+                            @Station, @TestMode, @ErrorMessage
+                        )
+                    ";
+                    using (var command = new SQLiteCommand(insertSql, connection))
                     {
-                        connection.Open();
-                        string insertSql = @"
-                            INSERT INTO TestRecords (
-                                RecordId, FinalResult, StartTime, EndTime, TotalDuration,
-                                TotalSteps, FailedStepNumber, FailedStepName, SN, Operator,
-                                Station, TestMode, ErrorMessage
-                            ) VALUES (
-                                @RecordId, @FinalResult, @StartTime, @EndTime, @TotalDuration,
-                                @TotalSteps, @FailedStepNumber, @FailedStepName, @SN, @Operator,
-                                @Station, @TestMode, @ErrorMessage
-                            )
-                        ";
-                        using (var command = new SQLiteCommand(insertSql, connection))
-                        {
-                            command.Parameters.AddWithValue("@RecordId", record.RecordId);
-                            command.Parameters.AddWithValue("@FinalResult", record.FinalResult);
-                            command.Parameters.AddWithValue("@StartTime", record.StartTime);
-                            command.Parameters.AddWithValue("@EndTime", record.EndTime.HasValue ? (object)record.EndTime.Value : DBNull.Value);
-                            command.Parameters.AddWithValue("@TotalDuration", record.TotalDuration);
-                            command.Parameters.AddWithValue("@TotalSteps", record.TotalSteps);
-                            command.Parameters.AddWithValue("@FailedStepNumber", record.FailedStepNumber.HasValue ? (object)record.FailedStepNumber.Value : DBNull.Value);
-                            command.Parameters.AddWithValue("@FailedStepName", record.FailedStepName ?? "");
-                            command.Parameters.AddWithValue("@SN", record.SN ?? "");
-                            command.Parameters.AddWithValue("@Operator", record.Operator ?? "");
-                            command.Parameters.AddWithValue("@Station", record.Station ?? "");
-                            command.Parameters.AddWithValue("@TestMode", record.TestMode ?? "");
-                            command.Parameters.AddWithValue("@ErrorMessage", record.ErrorMessage ?? "");
-                            command.ExecuteNonQuery();
-                        }
+                        command.Parameters.AddWithValue("@RecordId", record.RecordId);
+                        command.Parameters.AddWithValue("@FinalResult", record.FinalResult);
+                        command.Parameters.AddWithValue("@StartTime", record.StartTime);
+                        command.Parameters.AddWithValue("@EndTime", record.EndTime.HasValue ? (object)record.EndTime.Value : DBNull.Value);
+                        command.Parameters.AddWithValue("@TotalDuration", record.TotalDuration);
+                        command.Parameters.AddWithValue("@TotalSteps", record.TotalSteps);
+                        command.Parameters.AddWithValue("@FailedStepNumber", record.FailedStepNumber.HasValue ? (object)record.FailedStepNumber.Value : DBNull.Value);
+                        command.Parameters.AddWithValue("@FailedStepName", record.FailedStepName ?? "");
+                        command.Parameters.AddWithValue("@SN", record.SN ?? "");
+                        command.Parameters.AddWithValue("@Operator", record.Operator ?? "");
+                        command.Parameters.AddWithValue("@Station", record.Station ?? "");
+                        command.Parameters.AddWithValue("@TestMode", record.TestMode ?? "");
+                        command.Parameters.AddWithValue("@ErrorMessage", record.ErrorMessage ?? "");
+                        await command.ExecuteNonQueryAsync();
                     }
                 }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"保存测试记录失败: {ex.Message}");
-                }
-            });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"保存测试记录失败: {ex.Message}");
+            }
         }
         private string GenerateRecordId()
         {

@@ -31,8 +31,8 @@ namespace Auto_Test.Services.TestModes
             var firstResult = await testExecutor.ExecuteStepAsync(step, cancellationToken);
             logger.Info($"[STEP {stepIndex:000}] 第一次結果: {firstResult.Message}");
 
-            // 2. 結果不含 "Fail" → 直接返回
-            if (!firstResult.Message.Contains(TestResultStrings.Failed))
+            // 2. 結果成功 → 直接返回（改用 Status 枚舉而非字串 Contains）
+            if (firstResult.Status == TestResultStatus.Pass)
             {
                 return firstResult;
             }
@@ -90,8 +90,8 @@ namespace Auto_Test.Services.TestModes
                     stepResult = await testExecutor.ExecuteStepAsync(step, cancellationToken);
                 }
 
-                // 判斷結果
-                if (stepResult != null && !stepResult.Message.Contains(TestResultStrings.Failed))
+                // 判斷結果（改用 Status 枚舉）
+                if (stepResult != null && stepResult.IsSuccess)
                 {
                     logger.Info($"[STEP {stepIndex:000}] 第 {attempt} 次復判成功: Pass");
                     return stepResult;

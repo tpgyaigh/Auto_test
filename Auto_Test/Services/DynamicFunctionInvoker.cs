@@ -128,7 +128,12 @@ namespace Auto_Test
                             task,
                             Task.Delay(Timeout.Infinite, cancellationToken.Value)
                         ).ConfigureAwait(false);
+
+                        // 先檢查取消：若取消請求先抵達則直接拋出，不繼續 await 原 task
                         cancellationToken?.ThrowIfCancellationRequested();
+
+                        // 原 task 先完成 → 必須 await 以觀察潛在異常（避免 UnobservedTaskException）
+                        await task.ConfigureAwait(false);
                     }
                     else
                     {

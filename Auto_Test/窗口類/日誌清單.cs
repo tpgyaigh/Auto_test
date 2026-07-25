@@ -46,10 +46,29 @@ winapi.ShellExecute(IntPtr.Zero, "open", fullfile, "", MySettingStruct.LogDirect
                 DirectoryInfo df = new DirectoryInfo(logDir);
                 if (!df.Exists) return;
 
-                // 清空 app.log（停止背景序列 → 關閉檔案 → 清空內容 → 重新建立）
-                Logger.ClearCurrentLog();
+                // 1. 關閉 Logger 釋放檔案句柄
+                if (ServiceFactory.GetLogger() is LoggerWrapper wrapper)
+                {
+                    wrapper.CloseFile();
 
-                // 重新整理列表
+                    // 2. 截斷所有 .log 檔案為 0 位元組（此時無句柄佔用，截斷必定成功）
+                    foreach (string f in Directory.GetFiles(logDir, "*.log"))
+                    {
+                        try
+                        {
+                            using (var fs = new FileStream(f, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite))
+                            {
+                                fs.SetLength(0);
+                            }
+                        }
+                        catch { }
+                    }
+
+                    // 3. 重新開啟日誌檔案，新 Serilog 從空白檔案開始寫入
+                    wrapper.ReopenFile();
+                }
+
+                // 3. 重新整理列表
                 kryptonListBox1.Items.Clear();
                 foreach (FileInfo fi in df.GetFiles())
                 {
